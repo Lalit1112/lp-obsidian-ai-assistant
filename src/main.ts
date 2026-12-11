@@ -430,7 +430,6 @@ export default class AiAssistantPlugin extends Plugin {
     }
 
     if (!answer) {
-      new Notice("Model returned an empty response.");
       return;
     }
 
@@ -489,8 +488,6 @@ Cover accuracy issues, missing elements, clarity problems, and specific improvem
       if (critique) {
         editor.replaceRange(`\n\n---\n**Critique:**\n${critique.trim()}`, insertPos);
         new Notice("Critique completed.");
-      } else {
-        new Notice("Critique model returned an empty response.");
       }
     } catch (error) {
       new Notice(`Error generating critique: ${errorMessage(error)}`);

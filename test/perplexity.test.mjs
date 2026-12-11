@@ -21,6 +21,7 @@ const { outputFiles } = await esbuild.build({
 function createClient(apiKey, responses = []) {
   const requests = [];
   const notices = [];
+  const diagnostics = [];
   const module = { exports: {} };
   const obsidian = {
     Modal: class {},
@@ -41,12 +42,18 @@ function createClient(apiKey, responses = []) {
   const client = new module.exports.ProviderClient(
     {},
     { gemini: "", groq: "", openrouter: "", cerebras: "", perplexity: apiKey },
-    { debugLogging: false, showRequestNotices: false, lmStudioBaseUrl: "" },
+    {
+      debugLogging: false,
+      showRequestNotices: false,
+      lmStudioBaseUrl: "",
+      onDiagnostic: (entry) => diagnostics.push(entry),
+    },
   );
   return {
     client,
     requests,
     notices,
+    diagnostics,
     AiAssistantPlugin: module.exports.AiAssistantPlugin,
   };
 }
@@ -102,6 +109,69 @@ test("routes Grok chat through Perplexity and returns the answer", async () => {
     messages,
     max_completion_tokens: 500,
   });
+});
+
+test("uses the lowest reasoning effort for both Perplexity Flash models after discovery", async () => {
+  const ids = ["perplexity/glm-5.3-flash", "perplexity/deepseek-v4.1-flash"];
+  const completion = {
+    status: 200,
+    json: { choices: [{ message: { content: "Answer." } }] },
+  };
+  const { client, requests, AiAssistantPlugin } = createClient("test-key", [
+    { status: 200, json: { data: ids.map((id) => ({ id })) } },
+    completion,
+    completion,
+  ]);
+  const plugin = new AiAssistantPlugin();
+  const fetchedModels = await client.fetchModels("perplexity");
+  plugin.loadData = async () => ({ fetchedModels });
+  await plugin.loadSettings();
+
+  const messages = [{ role: "user", content: "Summarize this note" }];
+  for (const id of ids) {
+    const model = plugin.getModelOrDefault(`perplexity:${id}`, "", "text");
+    assert.equal(await client.textApiCall(model, messages, 3000), "Answer.");
+  }
+  assert.deepEqual(
+    requests.slice(1).map(({ body }) => JSON.parse(body)),
+    ids.map((id) => ({
+      model: id,
+      messages,
+      reasoning_effort: "none",
+      max_completion_tokens: 3000,
+    })),
+  );
+});
+
+test("reports an exhausted reasoning budget as an error with no answer", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const { client, requests, notices, diagnostics } = createClient("test-key", [
+    {
+      status: 200,
+      json: {
+        choices: [{
+          finish_reason: "length",
+          message: { content: null, reasoning_content: "Private reasoning text" },
+        }],
+        usage: {
+          completion_tokens: 3000,
+          completion_tokens_details: { reasoning_tokens: 3000 },
+        },
+      },
+    },
+  ]);
+  const id = "perplexity/deepseek-v4.1-flash";
+  const model = { key: `perplexity:${id}`, id, provider: "perplexity" };
+
+  assert.equal(await client.textApiCall(model, [{ role: "user", content: "Test" }], 3000), undefined);
+  assert.deepEqual(diagnostics.map(({ event }) => event), [
+    "request:start", "request:usage", "request:error",
+  ]);
+  assert.equal(diagnostics[1].finishReason, "length");
+  assert.equal(diagnostics[1].rawContentLength, 0);
+  assert.match(notices[0], /entire token budget on reasoning/);
+  assert.doesNotMatch(JSON.stringify(diagnostics), /Private reasoning text/);
+  assert.equal(requests.length, 1);
 });
 
 test("rejects discovery without a Perplexity key before making a request", async () => {

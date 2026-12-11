@@ -14,6 +14,7 @@ export interface DiagnosticLogEntry {
   imageCount?: number;
   bytes?: number;
   rawContentLength?: number;
+  finishReason?: string;
   textLength?: number;
   promptLength?: number;
 }
@@ -36,6 +37,7 @@ const ALLOWED_DETAIL_KEYS = new Set<keyof DiagnosticLogEntry>([
   "imageCount",
   "bytes",
   "rawContentLength",
+  "finishReason",
   "textLength",
   "promptLength",
 ]);

@@ -71,6 +71,7 @@ interface OpenAICompatibleMessage {
 }
 
 interface ProviderResponseChoice {
+  finish_reason?: string | null;
   message?: {
     content?: string | null;
     reasoning?: string | null;
@@ -80,7 +81,10 @@ interface ProviderResponseChoice {
 
 interface ProviderResponse {
   choices?: ProviderResponseChoice[];
-  usage?: unknown;
+  usage?: {
+    completion_tokens?: number;
+    completion_tokens_details?: { reasoning_tokens?: number };
+  };
   error?: { message?: string };
 }
 
@@ -197,7 +201,11 @@ export class ProviderClient {
               requestId,
             );
 
-      if (htmlEl !== undefined && answer !== undefined) {
+      if (!answer?.trim()) {
+        throw new Error("Model returned an empty response.");
+      }
+
+      if (htmlEl !== undefined) {
         htmlEl.textContent = answer;
       }
 
@@ -652,24 +660,31 @@ export class ProviderClient {
     }
 
     const json = response.json as ProviderResponse;
-    const content = json.choices?.[0]?.message?.content ?? undefined;
+    const choice = json.choices?.[0];
+    const content = choice?.message?.content ?? undefined;
+    const finishReason = choice?.finish_reason ?? undefined;
     this.log("request:usage", {
       requestId,
       provider: model.provider,
       model: model.id,
       status: response.status,
       usage: json.usage,
-      rawContentLength: content?.length,
+      rawContentLength: content?.length ?? 0,
+      finishReason,
     });
     const stripped = stripReasoningTags(content);
-    if (content && !stripped) {
-      this.log("request:warning", {
-        requestId,
-        provider: model.provider,
-        model: model.id,
-        message: "Response was entirely reasoning tags — stripped to empty",
-        rawContentLength: content.length,
-      });
+    if (!stripped) {
+      const completionTokens = json.usage?.completion_tokens ?? 0;
+      const reasoningTokens = json.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
+      const reachedLimit = finishReason === "length" || completionTokens >= maxTokens;
+      if (reachedLimit && reasoningTokens > 0 && reasoningTokens === completionTokens) {
+        throw new Error(
+          "The model used its entire token budget on reasoning. Try a longer response or a different model.",
+        );
+      }
+      if (reachedLimit) {
+        throw new Error("The model hit its token limit before answering. Try a longer response.");
+      }
     }
     return stripped;
   }

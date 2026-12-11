@@ -128,12 +128,16 @@ export const CURATED_MODELS: ModelDefinition[] = [
   model("perplexity", "xai/grok-4.6", "Grok 4.6", ["text"]),
   model("perplexity", "xai/grok-4.5", "Grok 4.5", ["text"]),
   model("perplexity", "perplexity/glm-5.3", "GLM 5.3", ["text"]),
-  model("perplexity", "perplexity/glm-5.3-flash", "GLM 5.3 Flash", ["text"]),
+  model("perplexity", "perplexity/glm-5.3-flash", "GLM 5.3 Flash", ["text"], "available", {
+    reasoning_effort: "none",
+  }),
   model(
     "perplexity",
     "perplexity/deepseek-v4.1-flash",
     "DeepSeek V4.1 Flash",
     ["text"],
+    "available",
+    { reasoning_effort: "none" },
   ),
   model(
     "perplexity",
