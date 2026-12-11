@@ -2,6 +2,7 @@ export type ProviderId =
   | "gemini"
   | "groq"
   | "openrouter"
+  | "perplexity"
   | "cerebras"
   | "lmstudio";
 
@@ -41,6 +42,7 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = {
   gemini: "Gemini",
   groq: "Groq",
   openrouter: "OpenRouter",
+  perplexity: "Perplexity",
   cerebras: "Cerebras",
   lmstudio: "LM Studio",
 };
@@ -72,6 +74,7 @@ export function splitModelKey(
     provider === "gemini" ||
     provider === "groq" ||
     provider === "openrouter" ||
+    provider === "perplexity" ||
     provider === "cerebras" ||
     provider === "lmstudio"
   ) {
@@ -96,6 +99,10 @@ export function normalizeLmStudioBaseUrl(value: string): string {
   return normalized;
 }
 
+export function isSupportedPerplexityModel(id: string): boolean {
+  return /^[^/]+\/(?:grok|glm|deepseek|kimi)(?:-[^/]+)?$/i.test(id);
+}
+
 function model(
   provider: ProviderId,
   id: string,
@@ -117,6 +124,24 @@ function model(
 }
 
 export const CURATED_MODELS: ModelDefinition[] = [
+  model("perplexity", "xai/grok-4.7", "Grok 4.7", ["text"]),
+  model("perplexity", "xai/grok-4.6", "Grok 4.6", ["text"]),
+  model("perplexity", "xai/grok-4.5", "Grok 4.5", ["text"]),
+  model("perplexity", "perplexity/glm-5.3", "GLM 5.3", ["text"]),
+  model("perplexity", "perplexity/glm-5.3-flash", "GLM 5.3 Flash", ["text"]),
+  model(
+    "perplexity",
+    "perplexity/deepseek-v4.1-flash",
+    "DeepSeek V4.1 Flash",
+    ["text"],
+  ),
+  model(
+    "perplexity",
+    "perplexity/deepseek-v4-pro-0813",
+    "DeepSeek V4 Pro 0813",
+    ["text"],
+  ),
+  model("perplexity", "perplexity/kimi-k3", "Kimi K3", ["text"]),
   model(
     "gemini",
     "antigravity-preview-05-2026",

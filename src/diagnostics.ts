@@ -92,6 +92,7 @@ export function sanitizeDiagnosticText(text: string): string {
     .replace(/gsk_[A-Za-z0-9_-]{20,}/g, "[redacted]")
     .replace(/sk-or-v1-[A-Za-z0-9_-]{20,}/g, "[redacted]")
     .replace(/csk-[A-Za-z0-9_-]{20,}/g, "[redacted]")
+    .replace(/pplx-[A-Za-z0-9_-]{16,}/g, "[redacted]")
     .replace(/sk-[A-Za-z0-9_-]{20,}/g, "[redacted]")
     .slice(0, 300);
 }

@@ -33,6 +33,7 @@ import {
   DEFAULT_RESEARCH_MODEL_KEY,
   DEFAULT_TEXT_MODEL_KEY,
   DEFAULT_TTS_MODEL_KEY,
+  isSupportedPerplexityModel,
   mergeModelLists,
   ModelCapability,
   ModelDefinition,
@@ -41,12 +42,14 @@ import {
   ProviderId,
   PROVIDER_LABELS,
   QUICK_PROMPTS,
+  splitModelKey,
 } from "./settings";
 
 interface AiAssistantSettings {
   geminiApiKey: string;
   groqApiKey: string;
   openRouterApiKey: string;
+  perplexityApiKey: string;
   cerebrasApiKey: string;
   lmStudioBaseUrl: string;
   defaultTextModelKey: string;
@@ -69,26 +72,25 @@ interface AiAssistantSettings {
   fetchedModels: ModelDefinition[];
 }
 
-type ModelDefaultSettingKey =
-  | "defaultTextModelKey"
-  | "defaultCritiqueModelKey"
-  | "defaultFactCheckModelKey"
-  | "defaultResearchModelKey"
-  | "defaultImageModelKey"
-  | "defaultTtsModelKey";
-
-const DEFAULT_SETTINGS: AiAssistantSettings = {
-  geminiApiKey: "",
-  groqApiKey: "",
-  openRouterApiKey: "",
-  cerebrasApiKey: "",
-  lmStudioBaseUrl: DEFAULT_LMSTUDIO_BASE_URL,
+const DEFAULT_MODEL_KEYS = {
   defaultTextModelKey: DEFAULT_TEXT_MODEL_KEY,
   defaultCritiqueModelKey: DEFAULT_CRITIQUE_MODEL_KEY,
   defaultFactCheckModelKey: DEFAULT_FACT_CHECK_MODEL_KEY,
   defaultResearchModelKey: DEFAULT_RESEARCH_MODEL_KEY,
   defaultImageModelKey: DEFAULT_IMAGE_MODEL_KEY,
   defaultTtsModelKey: DEFAULT_TTS_MODEL_KEY,
+};
+
+type ModelDefaultSettingKey = keyof typeof DEFAULT_MODEL_KEYS;
+
+const DEFAULT_SETTINGS: AiAssistantSettings = {
+  geminiApiKey: "",
+  groqApiKey: "",
+  openRouterApiKey: "",
+  perplexityApiKey: "",
+  cerebrasApiKey: "",
+  lmStudioBaseUrl: DEFAULT_LMSTUDIO_BASE_URL,
+  ...DEFAULT_MODEL_KEYS,
   maxTokens: DEFAULT_MAX_TOKENS,
   replaceSelection: true,
   imgFolder: "AiAssistant/Assets",
@@ -347,7 +349,10 @@ export default class AiAssistantPlugin extends Plugin {
         ...DEFAULT_SETTINGS.enabledModelKeys,
         ...(loaded.enabledModelKeys ?? {}),
       },
-      fetchedModels: loaded.fetchedModels ?? [],
+      fetchedModels: (loaded.fetchedModels ?? []).filter(
+        (model) =>
+          model.provider !== "perplexity" || isSupportedPerplexityModel(model.id),
+      ),
     };
 
     if (loaded.defaultTextModelKey === undefined) {
@@ -376,6 +381,17 @@ export default class AiAssistantPlugin extends Plugin {
         ? loaded.lmStudioBaseUrl
         : DEFAULT_LMSTUDIO_BASE_URL,
     );
+
+    for (const key of Object.keys(DEFAULT_MODEL_KEYS) as ModelDefaultSettingKey[]) {
+      if (isRemovedPerplexityModelKey(this.settings[key])) {
+        this.settings[key] = DEFAULT_MODEL_KEYS[key];
+      }
+    }
+    for (const key of Object.keys(this.settings.enabledModelKeys)) {
+      if (isRemovedPerplexityModelKey(key)) {
+        delete this.settings.enabledModelKeys[key];
+      }
+    }
 
     this.removeObsoleteSettings();
   }
@@ -512,6 +528,7 @@ Cover accuracy issues, missing elements, clarity problems, and specific improvem
       gemini: this.settings.geminiApiKey,
       groq: this.settings.groqApiKey,
       openrouter: this.settings.openRouterApiKey,
+      perplexity: this.settings.perplexityApiKey,
       cerebras: this.settings.cerebrasApiKey,
     };
   }
@@ -599,6 +616,7 @@ class AiAssistantSettingTab extends PluginSettingTab {
     this.addApiKeySetting("Gemini API Key", "geminiApiKey");
     this.addApiKeySetting("Groq API Key", "groqApiKey");
     this.addApiKeySetting("OpenRouter API Key", "openRouterApiKey");
+    this.addApiKeySetting("Perplexity API Key", "perplexityApiKey");
     this.addApiKeySetting("Cerebras API Key", "cerebrasApiKey");
 
     new Setting(containerEl)
@@ -764,7 +782,12 @@ class AiAssistantSettingTab extends PluginSettingTab {
 
   private addApiKeySetting(
     name: string,
-    key: "geminiApiKey" | "groqApiKey" | "openRouterApiKey" | "cerebrasApiKey",
+    key:
+      | "geminiApiKey"
+      | "groqApiKey"
+      | "openRouterApiKey"
+      | "perplexityApiKey"
+      | "cerebrasApiKey",
   ): void {
     new Setting(this.containerEl).setName(name).addText((text) => {
       text.inputEl.type = "password";
@@ -794,7 +817,7 @@ class AiAssistantSettingTab extends PluginSettingTab {
         if (!options.some((option) => option.key === this.plugin.settings[key])) {
           const model = this.plugin.getModelOrDefault(
             this.plugin.settings[key],
-            defaultKeyForSetting(key),
+            DEFAULT_MODEL_KEYS[key],
             capability,
           );
           dropdown.addOption(model.key, this.plugin.modelLabel(model));
@@ -845,7 +868,11 @@ class AiAssistantSettingTab extends PluginSettingTab {
 
       new Setting(details)
         .setName(`Fetch ${PROVIDER_LABELS[provider]} models`)
-        .setDesc("Fetched models are added as excluded by default.")
+        .setDesc(
+          provider === "perplexity"
+            ? "Grok, GLM, DeepSeek, and Kimi. New models are excluded by default."
+            : "Fetched models are added as excluded by default.",
+        )
         .addButton((button) =>
           button.setButtonText("Fetch").onClick(async () => {
             await this.plugin.fetchModels(provider);
@@ -949,21 +976,12 @@ function buildImagePrompt(promptText: string, sourceText: string): string {
   return `Use this selected note text as source context:\n\n${sourceText}\n\nImage direction:\n${promptText}`;
 }
 
-function defaultKeyForSetting(key: ModelDefaultSettingKey): string {
-  switch (key) {
-    case "defaultTextModelKey":
-      return DEFAULT_TEXT_MODEL_KEY;
-    case "defaultCritiqueModelKey":
-      return DEFAULT_CRITIQUE_MODEL_KEY;
-    case "defaultFactCheckModelKey":
-      return DEFAULT_FACT_CHECK_MODEL_KEY;
-    case "defaultResearchModelKey":
-      return DEFAULT_RESEARCH_MODEL_KEY;
-    case "defaultImageModelKey":
-      return DEFAULT_IMAGE_MODEL_KEY;
-    case "defaultTtsModelKey":
-      return DEFAULT_TTS_MODEL_KEY;
+function isRemovedPerplexityModelKey(key: unknown): boolean {
+  if (typeof key !== "string") {
+    return false;
   }
+  const model = splitModelKey(key);
+  return model?.provider === "perplexity" && !isSupportedPerplexityModel(model.id);
 }
 
 function migrateLegacyModelKey(

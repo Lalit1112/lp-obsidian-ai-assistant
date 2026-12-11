@@ -25,11 +25,12 @@ test("sanitizes secrets and caps diagnostic error text", async () => {
   const { mod, tempDir } = await loadDiagnosticsModule();
   try {
     const sanitized = mod.sanitizeDiagnosticText(
-      `Authorization Bearer sk-or-v1-${"a".repeat(40)} key=AIza${"b".repeat(40)} ${"x".repeat(400)}`,
+      `Authorization Bearer sk-or-v1-${"a".repeat(40)} key=AIza${"b".repeat(40)} pplx-${"d".repeat(40)} ${"x".repeat(400)}`,
     );
 
     assert.equal(sanitized.includes("sk-or-v1-"), false);
     assert.equal(sanitized.includes("AIza"), false);
+    assert.equal(sanitized.includes("pplx-"), false);
     assert.equal(sanitized.includes("Bearer [redacted]"), true);
     assert.equal(sanitized.length <= 300, true);
   } finally {

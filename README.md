@@ -1,13 +1,14 @@
 # LP Obsidian AI Assistant
 
 LP Obsidian AI Assistant is an Obsidian plugin for working with Gemini, Groq,
-OpenRouter, Cerebras, and LM Studio-hosted models directly from your notes.
+OpenRouter, Perplexity, Cerebras, and LM Studio-hosted models directly from your
+notes.
 
 ## Features
 
 - Text chat and selected-text prompt workflows.
-- Explicit provider/model routing for Gemini, Groq, OpenRouter, Cerebras, and
-  LM Studio.
+- Explicit provider/model routing for Gemini, Groq, OpenRouter, Perplexity,
+  Cerebras, and LM Studio.
 - Curated model catalog with optional provider model refresh from settings.
 - Quick prompts for grammar/readability, markdown structure, web fact checking,
   web research, research-backed logic, and writing coaching.
@@ -92,6 +93,7 @@ Configure API keys for:
 - Gemini
 - Groq
 - OpenRouter
+- Perplexity
 - Cerebras
 
 LM Studio does not require an API key. Start the LM Studio server, confirm its
@@ -100,6 +102,26 @@ OpenAI-compatible base URL, then set `LM Studio base URL` if it differs from
 
 Direct OpenAI and Anthropic API keys are not used. OpenAI- or Anthropic-family
 models can still be used when routed through OpenRouter model IDs.
+
+### Perplexity Orchestrator
+
+Enter your Perplexity API key in the plugin's Providers settings. The text model
+catalog includes Grok, GLM, DeepSeek, and Kimi models. Use **Model Manager >
+Perplexity > Fetch** to discover new models in these four families and enable
+the ones you want to use.
+
+Requests use your Perplexity API credits. See the
+[Orchestrator catalog and pricing](https://docs.perplexity.ai/docs/orchestrator/models).
+
+### LM Studio Thinking
+
+The plugin uses the LM Studio server's reasoning defaults. For Qwen4 35B A3B,
+open **My Models** in LM Studio and use the model's gear icon to look for
+**Enable Thinking** and **Reasoning Effort** in its default configuration. The
+LM Studio catalog version exposes `off`, `low`, `high` (default), and `xhigh`.
+`off` disables thinking. These controls depend on the model configuration in
+LM Studio. See the [Qwen4 model page](https://lmstudio.ai/models/qwen/qwen4-35b-a3b)
+and [LM Studio per-model defaults](https://lmstudio.ai/docs/app/advanced/per-model).
 
 ### Defaults
 
@@ -134,9 +156,6 @@ provider section to manage its models. You can:
 Fetched models are excluded by default so large provider catalogs do not crowd
 the dropdowns unless you opt in.
 
-OpenRouter-routed OpenAI, Anthropic, xAI, and other model IDs are supported
-through OpenRouter. Direct OpenAI and Anthropic API keys are not used.
-
 For LM Studio, start the server first, then use `Fetch LM Studio models` so the
 plugin can add the currently available local or network-hosted models.
 
@@ -170,6 +189,7 @@ Settings also include:
 - Gemini API key: <https://ai.google.dev/gemini-api/docs/api-key>
 - Groq API key: <https://console.groq.com/keys>
 - OpenRouter API key: <https://openrouter.ai/settings/keys>
+- Perplexity API key: <https://docs.perplexity.ai/docs/admin/api-key-management>
 - Cerebras API key: <https://cloud.cerebras.ai/>
 - LM Studio server: <https://lmstudio.ai/docs/developer/core/server>
 

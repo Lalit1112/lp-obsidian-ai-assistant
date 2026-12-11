@@ -9,6 +9,7 @@ import {
 import {
   buildModelKey,
   DEFAULT_LMSTUDIO_BASE_URL,
+  isSupportedPerplexityModel,
   ModelDefinition,
   ModelStatus,
   normalizeLmStudioBaseUrl,
@@ -16,10 +17,13 @@ import {
   PROVIDER_LABELS,
 } from "./settings";
 
+const PERPLEXITY_ORCHESTRATOR_URL = "https://api.perplexity.ai/orchestrator/v1";
+
 export interface ProviderKeys {
   gemini: string;
   groq: string;
   openrouter: string;
+  perplexity: string;
   cerebras: string;
 }
 
@@ -229,6 +233,7 @@ export class ProviderClient {
         return this.generateOpenRouterImage(model, prompt);
       case "groq":
       case "cerebras":
+      case "perplexity":
       case "lmstudio":
         new Notice(
           `${model.provider} image generation is not implemented for this model.`,
@@ -418,6 +423,7 @@ export class ProviderClient {
         return this.generateOpenRouterSpeech(model, text, startedAt, requestId);
       case "groq":
       case "cerebras":
+      case "perplexity":
       case "lmstudio": {
         const error = `${model.provider} text to speech is not implemented.`;
         new Notice(error);
@@ -563,6 +569,11 @@ export class ProviderClient {
         );
       case "openrouter":
         return this.fetchOpenRouterModels();
+      case "perplexity":
+        return this.fetchOpenAICompatibleModels(
+          "perplexity",
+          `${PERPLEXITY_ORCHESTRATOR_URL}/models`,
+        );
       case "cerebras":
         return this.fetchOpenAICompatibleModels(
           "cerebras",
@@ -607,7 +618,7 @@ export class ProviderClient {
       ...model.parameters,
     };
 
-    if (model.provider === "cerebras") {
+    if (model.provider === "cerebras" || model.provider === "perplexity") {
       body.max_completion_tokens = maxTokens;
     } else {
       body.max_tokens = maxTokens;
@@ -762,7 +773,9 @@ export class ProviderClient {
 
     const json = response.json as FetchModelResponse;
     return (json.data ?? []).flatMap((entry) =>
-      entry.id === undefined
+      typeof entry?.id !== "string" ||
+      !entry.id.trim() ||
+      (provider === "perplexity" && !isSupportedPerplexityModel(entry.id))
         ? []
         : [
             {
@@ -796,6 +809,13 @@ export class ProviderClient {
         return this.keys.groq.trim();
       case "openrouter":
         return this.keys.openrouter.trim();
+      case "perplexity": {
+        const apiKey = this.keys.perplexity.trim();
+        if (!apiKey) {
+          throw new Error("Perplexity API key is not configured.");
+        }
+        return apiKey;
+      }
       case "cerebras":
         return this.keys.cerebras.trim();
       case "lmstudio":
@@ -918,6 +938,8 @@ function providerEndpoint(
       return "https://api.groq.com/openai/v1/chat/completions";
     case "openrouter":
       return "https://openrouter.ai/api/v1/chat/completions";
+    case "perplexity":
+      return `${PERPLEXITY_ORCHESTRATOR_URL}/chat/completions`;
     case "cerebras":
       return "https://api.cerebras.ai/v1/chat/completions";
     case "lmstudio":
@@ -989,6 +1011,10 @@ function inferCapabilities(
   id: string,
   metadata: { inputModalities: string[]; outputModalities: string[] },
 ): ModelDefinition["capabilities"] {
+  if (provider === "perplexity") {
+    return ["text"];
+  }
+
   const capabilities = new Set<ModelDefinition["capabilities"][number]>();
   const normalizedId = id.toLowerCase();
 
